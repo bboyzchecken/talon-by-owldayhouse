@@ -82,6 +82,9 @@ func (s *documentStoreService) UpdateDraft(doc *models.Document, userID uint) er
 		doc.CreatedBy = current.CreatedBy
 		doc.CreatedAt = current.CreatedAt
 		doc.PeakSync = current.PeakSync
+		// The form does not carry the receiving account; keep the chosen one.
+		doc.PayMethodID = current.PayMethodID
+		doc.PayBankName, doc.PayAccountName, doc.PayAccountNo = current.PayBankName, current.PayAccountName, current.PayAccountNo
 
 		items := doc.Items
 		doc.Items = nil
@@ -99,6 +102,39 @@ func (s *documentStoreService) UpdateDraft(doc *models.Document, userID uint) er
 			}
 		}
 		return tx.Create(&models.DocumentEvent{DocumentID: &doc.ID, UserID: userID, Action: models.DocEventEdited}).Error
+	})
+}
+
+// SetPayAccount changes only the printed receiving account, which is allowed
+// after issue: no amount, number or party moves.
+func (s *documentStoreService) SetPayAccount(id, userID uint, method *models.PaymentMethod) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		doc, err := lockDocument(tx, id)
+		if err != nil {
+			return err
+		}
+		if doc.Status == models.DocStatusVoided {
+			return models.ErrDocumentVoided
+		}
+		values := map[string]interface{}{
+			"pay_method_id": nil, "pay_bank_name": "", "pay_account_name": "", "pay_account_no": "",
+		}
+		note := "เอาบัญชีออก"
+		if method != nil {
+			bank := method.BankName
+			if bank == "" {
+				bank = method.Name
+			}
+			values = map[string]interface{}{
+				"pay_method_id": method.ID, "pay_bank_name": bank,
+				"pay_account_name": method.AccountName, "pay_account_no": method.AccountNo,
+			}
+			note = bank + " " + method.AccountNo
+		}
+		if err := tx.Model(&models.Document{}).Where("id = ?", id).Updates(values).Error; err != nil {
+			return err
+		}
+		return tx.Create(&models.DocumentEvent{DocumentID: &id, UserID: userID, Action: models.DocEventPayAccount, Note: note}).Error
 	})
 }
 

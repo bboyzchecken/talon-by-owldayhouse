@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, useState } from "react";
 import { ArrowRight, Copy, FileCheck2, Mail, Pencil, Printer, Send, Trash2, XCircle } from "lucide-react";
 import { Button } from "@odh/ui";
+import { PayAccountPanel } from "@/components/docs/pay-account-panel";
 import { PaymentsPanel } from "@/components/docs/payments-panel";
 import { DocStatusBadge } from "@/components/docs/status-badge";
 import { leadHref } from "@/components/lead-card";
@@ -233,6 +234,8 @@ function DocumentDetail() {
               ))}
             </ol>
           </Panel>
+
+          {(doc.doc_type === 101 || doc.doc_type === 102) && doc.status !== "voided" ? <PayAccountPanel doc={doc} /> : null}
 
           {moneyIn && doc.status !== "draft" ? <PaymentsPanel doc={doc} data={moneyIn} isAdmin={isAdmin} /> : null}
 

@@ -509,7 +509,9 @@ type paymentMethodBody struct {
 	MethodType int    `json:"method_type"`
 	BankName   string `json:"bank_name"`
 	AccountNo  string `json:"account_no"`
-	Active     *bool  `json:"active"`
+	// AccountName is optional until the account is printed on a document.
+	AccountName string `json:"account_name"`
+	Active      *bool  `json:"active"`
 }
 
 func applyPaymentMethod(method *models.PaymentMethod, body paymentMethodBody) error {
@@ -529,6 +531,7 @@ func applyPaymentMethod(method *models.PaymentMethod, body paymentMethodBody) er
 	}
 	method.BankName = cut(body.BankName, 100)
 	method.AccountNo = cut(body.AccountNo, 40)
+	method.AccountName = cut(body.AccountName, 200)
 	if method.MethodType == models.PayMethodBank && (method.BankName == "" || method.AccountNo == "") {
 		return violation("บัญชีธนาคารต้องมีชื่อธนาคารและเลขที่บัญชี")
 	}

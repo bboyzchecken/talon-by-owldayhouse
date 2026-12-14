@@ -181,7 +181,9 @@ type PaymentMethod struct {
 	MethodType int    `gorm:"not null;default:2" json:"method_type"`
 	BankName   string `gorm:"size:100" json:"bank_name"`
 	AccountNo  string `gorm:"size:40" json:"account_no"`
-	Active     bool   `gorm:"not null;default:true" json:"active"`
+	// AccountName is who the account belongs to, as printed on a document.
+	AccountName string `gorm:"size:200;not null;default:''" json:"account_name"`
+	Active      bool   `gorm:"not null;default:true" json:"active"`
 
 	PeakSync
 	CreatedAt time.Time `json:"created_at"`
@@ -254,6 +256,14 @@ type Document struct {
 
 	Items []DocumentItem `gorm:"foreignKey:DocumentID" json:"items,omitempty"`
 
+	// The account the customer is asked to pay into, printed on a quotation or
+	// invoice. It may be chosen after issue. The text is copied here, so editing
+	// the register never changes a document already given out.
+	PayMethodID    *uint  `json:"pay_method_id,omitempty"`
+	PayBankName    string `gorm:"size:200;not null;default:''" json:"pay_bank_name"`
+	PayAccountName string `gorm:"size:200;not null;default:''" json:"pay_account_name"`
+	PayAccountNo   string `gorm:"size:40;not null;default:''" json:"pay_account_no"`
+
 	PeakSync
 	CreatedBy uint      `gorm:"not null;index" json:"created_by"`
 	CreatedAt time.Time `json:"created_at"`
@@ -323,6 +333,7 @@ const (
 	DocEventEmailDrafted = "email_drafted" // a draft for the person to send themselves
 	DocEventSent         = "sent"          // the person says they sent it
 	DocEventVoided       = "voided"
+	DocEventPayAccount   = "pay_account" // the account printed on it was changed
 	DocEventPayment      = "payment"
 	DocEventNumberSet    = "number_set" // an admin moved a counter
 	// A change that moves the figures of a tax month already filed, made
@@ -353,6 +364,7 @@ type DocumentEvent struct {
 // Errors the document store returns for a document in the wrong state.
 var (
 	ErrDocumentNotDraft  = errors.New("เอกสารนี้ออกเลขแล้ว แก้ไขหรือลบไม่ได้ ต้องยกเลิกแล้วออกใหม่")
+	ErrDocumentVoided    = errors.New("เอกสารนี้ถูกยกเลิกแล้ว")
 	ErrDocumentNotIssued = errors.New("ยกเลิกได้เฉพาะเอกสารที่ออกเลขแล้วและยังไม่ถูกยกเลิก")
 )
 
@@ -382,6 +394,9 @@ type DocumentStore interface {
 	// "the contact needs a tax ID" is judged on what is actually issued.
 	Issue(id, userID uint, check func(*Document) error) (*Document, error)
 	Void(id, userID uint, reason string) (*Document, error)
+	// SetPayAccount puts the account on a document that is not voided, or
+	// takes it off when method is nil.
+	SetPayAccount(id, userID uint, method *PaymentMethod) error
 	Find(id uint) (*Document, error)
 	List(filter DocumentFilter) ([]*Document, int64, error)
 	AddEvent(event *DocumentEvent) error

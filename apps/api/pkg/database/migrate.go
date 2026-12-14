@@ -275,6 +275,25 @@ func migrations(db *gorm.DB) *gormigrate.Gormigrate {
 				return tx.Migrator().DropColumn(&models.DocumentItem{}, "item_code")
 			},
 		},
+		{
+			// The receiving account printed on a quotation or invoice.
+			ID: "20261215_01_document_pay_account",
+			Migrate: func(tx *gorm.DB) error {
+				return tx.AutoMigrate(&models.PaymentMethod{}, &models.Document{})
+			},
+			Rollback: func(tx *gorm.DB) error {
+				m := tx.Migrator()
+				if err := m.DropColumn(&models.PaymentMethod{}, "account_name"); err != nil {
+					return err
+				}
+				for _, col := range []string{"pay_method_id", "pay_bank_name", "pay_account_name", "pay_account_no"} {
+					if err := m.DropColumn(&models.Document{}, col); err != nil {
+						return err
+					}
+				}
+				return nil
+			},
+		},
 	})
 }
 
