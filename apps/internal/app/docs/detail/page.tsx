@@ -219,6 +219,7 @@ function DocumentDetail() {
                     </p>
                     {item.is_description ? null : (
                       <p className="mt-1 font-mono text-xs text-muted-foreground">
+                        {item.item_code ? `รหัส ${item.item_code} · ` : ""}
                         {Number(item.quantity)} {item.unit_name} × {money(item.price)}
                         {item.discount ? ` · ส่วนลด ${item.discount}` : ""} · {vatTypeLabels[item.vat_type]}
                         {Number(item.withholding_rate) > 0 ? ` · หัก ${Number(item.withholding_rate)}%` : ""}

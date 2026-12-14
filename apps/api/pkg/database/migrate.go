@@ -265,6 +265,16 @@ func migrations(db *gorm.DB) *gormigrate.Gormigrate {
 				return tx.Migrator().DropColumn(&models.Payment{}, "wht_requested_at")
 			},
 		},
+		{
+			// The code printed against each line of a document.
+			ID: "20261214_01_document_item_code",
+			Migrate: func(tx *gorm.DB) error {
+				return tx.AutoMigrate(&models.DocumentItem{})
+			},
+			Rollback: func(tx *gorm.DB) error {
+				return tx.Migrator().DropColumn(&models.DocumentItem{}, "item_code")
+			},
+		},
 	})
 }
 
