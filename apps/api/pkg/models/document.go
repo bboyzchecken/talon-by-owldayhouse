@@ -263,11 +263,14 @@ type Document struct {
 // DocumentItem is one line. A description-only line (a heading or a note
 // between lines) has IsDescription set and no amounts.
 type DocumentItem struct {
-	ID            uint            `gorm:"primarykey" json:"id"`
-	DocumentID    uint            `gorm:"not null;index" json:"document_id"`
-	Position      int             `gorm:"not null" json:"position"`
-	ProductID     *uint           `gorm:"index" json:"product_id,omitempty"`
-	Product       *Product        `gorm:"foreignKey:ProductID" json:"product,omitempty"`
+	ID         uint     `gorm:"primarykey" json:"id"`
+	DocumentID uint     `gorm:"not null;index" json:"document_id"`
+	Position   int      `gorm:"not null" json:"position"`
+	ProductID  *uint    `gorm:"index" json:"product_id,omitempty"`
+	Product    *Product `gorm:"foreignKey:ProductID" json:"product,omitempty"`
+	// ItemCode is the code printed in the line's ID No. column. It is kept on
+	// the line, so renaming a product never changes an issued document.
+	ItemCode      string          `gorm:"size:32;not null;default:''" json:"item_code"`
 	Description   string          `gorm:"size:2000" json:"description"`
 	IsDescription bool            `gorm:"not null;default:false" json:"is_description"`
 	Quantity      decimal.Decimal `gorm:"type:numeric(14,4);not null;default:0" json:"quantity"`

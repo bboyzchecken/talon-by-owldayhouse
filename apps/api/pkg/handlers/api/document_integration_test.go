@@ -38,7 +38,7 @@ func quotationBody(contactID uint) map[string]interface{} {
 		"issued_date": "2026-11-16",
 		"tax_status":  models.TaxExclusive,
 		"items": []map[string]interface{}{
-			{"description": "ระบบลงทะเบียนหน้างาน", "quantity": "1", "price": "15000", "vat_type": models.VatSeven, "withholding_rate": "3"},
+			{"item_code": "S-001", "description": "ระบบลงทะเบียนหน้างาน", "quantity": "1", "price": "15000", "vat_type": models.VatSeven, "withholding_rate": "3"},
 			{"description": "ขั้นตอนการทำงาน", "is_description": true},
 			{"description": "เกมคีออสก์ 2 วัน", "quantity": "2", "price": "2500", "vat_type": models.VatSeven, "withholding_rate": "3"},
 		},
@@ -153,6 +153,9 @@ func TestDocumentChainAndTaxInvoiceRules(t *testing.T) {
 	iv.as(t, "items", &items)
 	if len(items) != 3 || !items[1].IsDescription {
 		t.Fatalf("lines copied in order: %+v", items)
+	}
+	if items[0].ItemCode != "S-001" || items[2].ItemCode != "" {
+		t.Fatalf("item codes saved and copied: %+v", items)
 	}
 	ivID := docID(t, iv)
 	if r := env.do(env.admin, http.MethodPost, fmt.Sprintf("/api/docs/%d/issue", ivID), nil); r.Status != http.StatusOK || str(r, "code") == "" {

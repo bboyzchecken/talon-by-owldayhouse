@@ -13,6 +13,7 @@ import { adminDocTypes, docTypeLabels, money, salesDocTypes, todayISO, vatTypeLa
 import type { BillingContact, DocType, DocumentItem, DocumentRow, DocumentTotals } from "@/lib/types";
 
 const blankLine = (): DocumentItem => ({
+  item_code: "",
   description: "",
   is_description: false,
   quantity: "1",
@@ -71,6 +72,7 @@ export function DocumentForm({ existing, initialType }: { existing?: DocumentRow
     if (!p) return;
     setItem(index, {
       product_id: p.id,
+      item_code: p.code,
       description: p.description ? `${p.name}\n${p.description}` : p.name,
       unit_name: p.unit_name,
       price: String(Number(p.sell_price)),
@@ -306,7 +308,10 @@ export function DocumentForm({ existing, initialType }: { existing?: DocumentRow
                   </div>
                 )}
                 {item.is_description ? null : (
-                  <div className="grid grid-cols-2 gap-2 pl-8 sm:grid-cols-3 2xl:grid-cols-6">
+                  <div className="grid grid-cols-2 gap-2 pl-8 sm:grid-cols-4 min-[1700px]:grid-cols-7">
+                    <LineField label="รหัส">
+                      <Input value={item.item_code} maxLength={32} onChange={(e) => setItem(index, { item_code: e.target.value })} />
+                    </LineField>
                     <LineField label="จำนวน">
                       <Input inputMode="decimal" value={item.quantity} onChange={(e) => setItem(index, { quantity: e.target.value })} />
                     </LineField>
@@ -337,7 +342,7 @@ export function DocumentForm({ existing, initialType }: { existing?: DocumentRow
                         ))}
                       </Select>
                     </LineField>
-                    <p className="col-span-2 text-right font-mono text-sm tabular-nums text-foreground sm:col-span-3 2xl:col-span-6">
+                    <p className="col-span-2 text-right font-mono text-sm tabular-nums text-foreground sm:col-span-4 min-[1700px]:col-span-7">
                       {totals.data?.lines[index] ? money(totals.data.lines[index].line_amount) : "—"} บาท
                     </p>
                   </div>

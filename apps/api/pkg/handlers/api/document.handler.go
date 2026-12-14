@@ -197,6 +197,7 @@ func violation(format string, args ...interface{}) error {
 
 type documentLineBody struct {
 	ProductID       *uint           `json:"product_id"`
+	ItemCode        string          `json:"item_code"`
 	Description     string          `json:"description"`
 	IsDescription   bool            `json:"is_description"`
 	Quantity        decimal.Decimal `json:"quantity"`
@@ -349,6 +350,7 @@ func (s *Server) buildDocument(body documentBody) (*models.Document, error) {
 		vat := lines[i].VatType
 		doc.Items = append(doc.Items, models.DocumentItem{
 			ProductID:         item.ProductID,
+			ItemCode:          cut(item.ItemCode, 32),
 			Description:       cut(item.Description, 2000),
 			IsDescription:     item.IsDescription,
 			Quantity:          item.Quantity,

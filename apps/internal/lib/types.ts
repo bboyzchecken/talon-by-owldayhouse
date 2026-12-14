@@ -524,6 +524,7 @@ export interface DocumentItem {
   id?: number;
   position?: number;
   product_id?: number;
+  item_code: string;
   description: string;
   is_description: boolean;
   quantity: Money;

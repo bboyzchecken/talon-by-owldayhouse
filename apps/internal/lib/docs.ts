@@ -175,6 +175,7 @@ export function openPrint(doc: DocumentRow): void {
       continue;
     }
     items.push({
+      id: item.item_code,
       desc: item.description,
       qty: Number(item.quantity),
       unit: item.unit_name,
