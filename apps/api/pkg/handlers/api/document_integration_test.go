@@ -198,6 +198,56 @@ func TestDocumentChainAndTaxInvoiceRules(t *testing.T) {
 	}
 }
 
+// The receiving account is the one thing that may change after issue, and it
+// is copied onto the document.
+func TestDocumentPayAccount(t *testing.T) {
+	env := newTestEnv(t)
+	contact := env.seedBillingContact("C-0003", "บริษัท จ่ายโอน จำกัด", nil, models.FinanceCustomer, true)
+	qoID := docID(t, env.do(env.admin, http.MethodPost, "/api/docs", quotationBody(contact)))
+	path := fmt.Sprintf("/api/docs/%d/pay-account", qoID)
+
+	unnamed := env.seedPaymentMethod()
+	if r := env.do(env.admin, http.MethodPut, path, map[string]uint{"payment_method_id": unnamed}); r.Status != http.StatusUnprocessableEntity {
+		t.Fatalf("an account without a holder name: want 422, got %d %s", r.Status, r.Raw)
+	}
+
+	named := env.do(env.admin, http.MethodPost, "/api/docs/payment-methods", map[string]interface{}{
+		"code": "BANK-N", "name": "ออมทรัพย์", "method_type": models.PayMethodBank,
+		"bank_name": "กสิกรไทย", "account_no": "123-4-56789-0", "account_name": "บจก. อาวล์ เดย์ เฮ้าส์",
+	})
+	methodID := docID(t, named)
+	if r := env.do(env.admin, http.MethodPut, path, map[string]uint{"payment_method_id": methodID}); r.Status != http.StatusOK {
+		t.Fatalf("set on a draft: %d %s", r.Status, r.Raw)
+	}
+	// Editing the draft keeps the account.
+	edited := env.do(env.admin, http.MethodPut, fmt.Sprintf("/api/docs/%d", qoID), quotationBody(contact))
+	if edited.Status != http.StatusOK || str(edited, "pay_account_no") != "123-4-56789-0" {
+		t.Fatalf("an edit dropped the account: %d %s", edited.Status, edited.Raw)
+	}
+
+	if r := env.do(env.admin, http.MethodPost, fmt.Sprintf("/api/docs/%d/issue", qoID), nil); r.Status != http.StatusOK {
+		t.Fatalf("issue: %d %s", r.Status, r.Raw)
+	}
+	off := env.do(env.admin, http.MethodPut, path, map[string]uint{"payment_method_id": 0})
+	if off.Status != http.StatusOK || str(off, "pay_account_no") != "" {
+		t.Fatalf("take off after issue: %d %s", off.Status, off.Raw)
+	}
+	on := env.do(env.admin, http.MethodPut, path, map[string]uint{"payment_method_id": methodID})
+	if on.Status != http.StatusOK || str(on, "pay_bank_name") != "กสิกรไทย" || str(on, "pay_account_name") != "บจก. อาวล์ เดย์ เฮ้าส์" {
+		t.Fatalf("set after issue: %d %s", on.Status, on.Raw)
+	}
+
+	iv := env.do(env.admin, http.MethodPost, fmt.Sprintf("/api/docs/%d/next", qoID), map[string]int{"doc_type": models.DocInvoice})
+	if iv.Status != http.StatusCreated || str(iv, "pay_account_no") != "123-4-56789-0" {
+		t.Fatalf("the invoice keeps the quotation's account: %d %s", iv.Status, iv.Raw)
+	}
+
+	env.do(env.admin, http.MethodPost, fmt.Sprintf("/api/docs/%d/void", qoID), map[string]string{"reason": "ทดสอบ"})
+	if r := env.do(env.admin, http.MethodPut, path, map[string]uint{"payment_method_id": 0}); r.Status != http.StatusConflict {
+		t.Fatalf("a voided document: want 409, got %d %s", r.Status, r.Raw)
+	}
+}
+
 // Billing, credit and debit notes are not used: none can be created, and a
 // draft left from before cannot be issued.
 func TestRetiredDocumentTypes(t *testing.T) {

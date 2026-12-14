@@ -517,6 +517,7 @@ export interface PaymentMethod {
   method_type: number;
   bank_name: string;
   account_no: string;
+  account_name: string;
   active: boolean;
 }
 
@@ -570,6 +571,11 @@ export interface DocumentRow {
   issued_at?: string;
   voided_at?: string;
   void_reason: string;
+  /** The receiving account printed on a quotation or invoice. */
+  pay_method_id?: number;
+  pay_bank_name: string;
+  pay_account_name: string;
+  pay_account_no: string;
   items?: DocumentItem[];
   created_at: string;
 }

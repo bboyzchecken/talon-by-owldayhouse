@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { paymentMethodTypeLabels } from "@/lib/docs";
 import type { PaymentMethod } from "@/lib/types";
 
-const blank: PaymentMethodBody = { code: "", name: "", method_type: 2, bank_name: "", account_no: "", active: true };
+const blank: PaymentMethodBody = { code: "", name: "", method_type: 2, bank_name: "", account_no: "", account_name: "", active: true };
 
 /**
  * Where money comes in and goes out. Recording a payment against an invoice
@@ -98,6 +98,9 @@ export default function PaymentMethodsPage() {
                 </Field>
                 <Field label="เลขที่บัญชี" required>
                   <Input value={editing.body.account_no} maxLength={40} onChange={(e) => set("account_no", e.target.value)} />
+                </Field>
+                <Field label="ชื่อบัญชี" hint="ต้องมีจึงจะเลือกพิมพ์ลงใบเสนอราคาและใบแจ้งหนี้ได้">
+                  <Input value={editing.body.account_name} maxLength={200} onChange={(e) => set("account_name", e.target.value)} />
                 </Field>
               </>
             ) : null}

@@ -528,6 +528,9 @@ export const documents = {
   emailDraft: (id: number) =>
     send<{ to: string; subject: string; body: string }>("post", `/api/docs/${id}/email-draft`),
   markSent: (id: number) => send<void>("post", `/api/docs/${id}/sent`),
+  /** 0 takes the account off. Allowed after issue. */
+  setPayAccount: (id: number, paymentMethodId: number) =>
+    send<DocumentRow>("put", `/api/docs/${id}/pay-account`, { payment_method_id: paymentMethodId }),
   calculate: (body: { tax_status: number; discount?: string; items: DocumentItem[] }) =>
     send<DocumentTotals>("post", "/api/docs/calculate", body),
   contacts: (search: string, side?: "customer" | "vendor") =>

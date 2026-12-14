@@ -50,6 +50,7 @@ export const eventLabels: Record<string, string> = {
   tax_sent: "ส่งข้อมูลให้สำนักบัญชี",
   tax_due: "สำนักบัญชีแจ้งยอด QR",
   wht_requested: "ขอสำนักบัญชีออก 50 ทวิ",
+  pay_account: "เปลี่ยนบัญชีรับชำระ",
 };
 
 /** The templates the print page knows. Other types print in a later step. */
@@ -219,7 +220,10 @@ export function openPrint(doc: DocumentRow): void {
     vatRate: 7,
     showWht: withholding > 0,
     remarks: doc.remark,
-    payStyle: "none",
+    payStyle: doc.pay_account_no ? "bank" : "none",
+    bkBank: doc.pay_bank_name,
+    bkName: doc.pay_account_name,
+    bkNo: doc.pay_account_no,
     paid: doc.doc_type === 103 && doc.status === "issued",
     sgStampDate: doc.status === "issued" ? ddmmyyyy(doc.issued_date) : "",
     sgRightDate: "",

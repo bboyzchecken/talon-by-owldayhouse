@@ -93,6 +93,7 @@ func (s *Server) registerDocumentRoutes(api *echo.Group) {
 	docs.POST("/:id/next", s.CreateNextDocument)
 	docs.POST("/:id/email-draft", s.DraftDocumentEmail)
 	docs.POST("/:id/sent", s.MarkDocumentSent)
+	docs.PUT("/:id/pay-account", s.SetDocumentPayAccount)
 }
 
 // --- permissions -------------------------------------------------------------
@@ -169,7 +170,7 @@ func (s *Server) loadDocument(c echo.Context) (*models.Document, error) {
 func (s *Server) documentError(c echo.Context, err error) error {
 	switch {
 	case errors.Is(err, models.ErrDocumentNotDraft), errors.Is(err, models.ErrDocumentNotIssued),
-		errors.Is(err, models.ErrHasPayments):
+		errors.Is(err, models.ErrHasPayments), errors.Is(err, models.ErrDocumentVoided):
 		return conflict(c, errorBody(err.Error()))
 	case errors.Is(err, docnumber.ErrNoNumbering), errors.Is(err, docnumber.ErrSequenceFull):
 		return conflict(c, errorBody(err.Error()))
@@ -735,6 +736,10 @@ func (s *Server) CreateNextDocument(c echo.Context) error {
 	if next.Tags == nil {
 		next.Tags = pq.StringArray{}
 	}
+	if asksForPayment(body.DocType) {
+		next.PayMethodID = source.PayMethodID
+		next.PayBankName, next.PayAccountName, next.PayAccountNo = source.PayBankName, source.PayAccountName, source.PayAccountNo
+	}
 	for _, item := range source.Items {
 		item.ID = 0
 		item.Product = nil
@@ -809,6 +814,60 @@ func (s *Server) MarkDocumentSent(c echo.Context) error {
 		return s.serverError(c, err)
 	}
 	return c.NoContent(http.StatusNoContent)
+}
+
+// asksForPayment reports whether a document of this type prints an account to
+// pay into.
+func asksForPayment(docType int) bool {
+	return docType == models.DocQuotation || docType == models.DocInvoice
+}
+
+type payAccountBody struct {
+	PaymentMethodID uint `json:"payment_method_id"` // 0 takes the account off
+}
+
+// SetDocumentPayAccount handles PUT /api/docs/:id/pay-account.
+func (s *Server) SetDocumentPayAccount(c echo.Context) error {
+	doc, err := s.loadDocument(c)
+	if doc == nil {
+		return err
+	}
+	me := actor(c)
+	ok, err := s.canWorkOn(me, doc.DocType, doc.LeadID)
+	if err != nil {
+		return s.serverError(c, err)
+	}
+	if !ok {
+		return forbidden(c, noDocAccess)
+	}
+	var body payAccountBody
+	if err := c.Bind(&body); err != nil {
+		return badRequest(c, "ข้อมูลที่ส่งมาไม่ถูกต้อง")
+	}
+	if !asksForPayment(doc.DocType) {
+		return s.documentError(c, violation("ใส่บัญชีรับชำระได้เฉพาะใบเสนอราคาและใบแจ้งหนี้"))
+	}
+	var method *models.PaymentMethod
+	if body.PaymentMethodID != 0 {
+		method, err = s.RegisterStore.FindPaymentMethod(body.PaymentMethodID)
+		if isNotFound(err) || (err == nil && !method.Active) {
+			return s.documentError(c, violation("ไม่พบช่องทางรับเงินนี้"))
+		}
+		if err != nil {
+			return s.serverError(c, err)
+		}
+		if method.MethodType == models.PayMethodCash || method.AccountNo == "" || method.AccountName == "" {
+			return s.documentError(c, violation("ช่องทางนี้ยังพิมพ์ลงเอกสารไม่ได้ ต้องเป็นบัญชีที่มีชื่อบัญชีและเลขที่บัญชี"))
+		}
+	}
+	if err := s.DocumentStore.SetPayAccount(doc.ID, me.ID, method); err != nil {
+		return s.documentError(c, err)
+	}
+	updated, err := s.DocumentStore.Find(doc.ID)
+	if err != nil {
+		return s.serverError(c, err)
+	}
+	return c.JSON(http.StatusOK, updated)
 }
 
 type calculateBody struct {
